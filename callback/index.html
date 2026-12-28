@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Finishing Tesla sign-in</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#221E36;color:#F2EFF9;font:18px/1.5 system-ui,sans-serif}
+main{max-width:30rem;padding:2rem}
+h1{font-size:1.4rem;margin:0 0 .5rem}
+p{margin:.5rem 0;color:#CFC9E0}
+</style>
+</head>
+<body>
+<main>
+<h1 id="t">Finishing Tesla sign-in</h1>
+<p id="m">Taking you back to the dashboard on your home network.</p>
+</main>
+<script>
+// Tesla sends the browser here after sign-in. This page only forwards the browser back to the
+// dashboard on the home network; it never contacts the dashboard itself and keeps nothing.
+(function () {
+  var q = new URLSearchParams(location.search), state = q.get("state") || "", back = "";
+  function stop(title, msg) { document.getElementById("t").textContent = title; document.getElementById("m").textContent = msg; }
+  try {
+    var s = state.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+    back = JSON.parse(atob(s)).u || "";
+  } catch (e) { back = ""; }
+  var ok = false;
+  try {
+    var u = new URL(back), host = u.hostname.toLowerCase(), m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    var local = host === "localhost" || /\.(local|lan|home)$/.test(host) ||
+      (m && (+m[1] === 10 || +m[1] === 127 || (+m[1] === 172 && +m[2] >= 16 && +m[2] <= 31) || (+m[1] === 192 && +m[2] === 168)));
+    ok = (u.protocol === "http:" || u.protocol === "https:") && local && !u.username && !u.password;
+  } catch (e) { ok = false; }
+  if (!ok) { stop("Couldn't finish sign-in", "Start the Tesla sign-in again from the dashboard's setup page, on your home Wi-Fi."); return; }
+  var out = new URLSearchParams();
+  ["code", "state", "error", "error_description"].forEach(function (k) { if (q.get(k)) out.set(k, q.get(k)); });
+  history.replaceState(null, "", location.pathname);   // don't leave the one-time code in this page's history
+  location.replace(back.replace(/\/+$/, "") + "/tesla/callback?" + out.toString());
+})();
+</script>
+</body>
+</html>
